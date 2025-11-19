@@ -1,0 +1,119 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block content %}
+<div id="content-main">
+    <h1>{% trans 'Site d’administration' %}</h1>
+
+    {# ---- Section spéciale DynAPI Studio ---- #}
+    <div class="module" style="margin-bottom: 20px;">
+        <table>
+            <caption style="font-weight: bold; text-align: left;">
+                DynAPI Studio
+            </caption>
+            <thead>
+                <tr>
+                    <th scope="col">{% trans 'Fonctionnalité' %}</th>
+                    <th scope="col">{% trans 'Lien' %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr class="row1">
+                    <th scope="row">
+                        {% trans "Vue d'ensemble des tables dynamiques" %}
+                    </th>
+                    <td>
+                        <a href="{% url 'admin:dynapi_overview' %}">
+                            {% trans "Accéder à l’overview DynAPI" %}
+                        </a>
+                    </td>
+                </tr>
+                <tr class="row2">
+                    <th scope="row">
+                        {% trans "Gestion des permissions par table" %}
+                    </th>
+                    <td>
+                        <a href="{% url 'admin:dynapi_permissions' %}">
+                            {% trans "Gérer les permissions DynAPI" %}
+                        </a>
+                    </td>
+                </tr>
+                <tr class="row1">
+                    <th scope="row">
+                        {% trans "Recharger les routes dynamiques" %}
+                    </th>
+                    <td>
+                        <a href="{% url 'admin:dynapi_reload' %}">
+                            {% trans "Relancer la génération DynAPI" %}
+                        </a>
+                    </td>
+                </tr>
+                {# Si tu veux, tu peux aussi ajouter le lien de config API #}
+                {# <tr class="row2">
+                    <th scope="row">
+                        {% trans "Export / import configuration API" %}
+                    </th>
+                    <td>
+                        <a href="/api/dyn/config/" target="_blank">
+                            {% trans "Ouvrir l’endpoint /api/dyn/config/" %}
+                        </a>
+                    </td>
+                </tr> #}
+            </tbody>
+        </table>
+    </div>
+
+    {# ---- Liste des applications / modèles par défaut ---- #}
+    {% if app_list %}
+        {% for app in app_list %}
+            <div class="module">
+                <table>
+                    <caption>
+                        {% blocktrans with name=app.name %}{{ name }}{% endblocktrans %}
+                    </caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">{% trans 'Nom du modèle' %}</th>
+                            <th scope="col">{% trans 'Lien pour l\'ajout' %}</th>
+                            <th scope="col">{% trans 'Lien pour modifier ou voir la liste' %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for model in app.models %}
+                            <tr class="{% cycle 'row1' 'row2' %}">
+                                <th scope="row">
+                                    {% if model.admin_url %}
+                                        <a href="{{ model.admin_url }}">{{ model.name }}</a>
+                                    {% else %}
+                                        {{ model.name }}
+                                    {% endif %}
+                                </th>
+                                <td>
+                                    {% if model.add_url %}
+                                        <a href="{{ model.add_url }}">
+                                            {% trans 'Ajouter' %}
+                                        </a>
+                                    {% else %}
+                                        <span class="quiet">{% trans 'Aucun' %}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if model.admin_url %}
+                                        <a href="{{ model.admin_url }}">
+                                            {% trans 'Modification' %}
+                                        </a>
+                                    {% else %}
+                                        <span class="quiet">{% trans 'Aucun' %}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endfor %}
+    {% else %}
+        <p>{% trans "Vous n’avez pas de permission pour éditer quoi que ce soit." %}</p>
+    {% endif %}
+</div>
+{% endblock content %}

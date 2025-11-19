@@ -1,0 +1,548 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+<style>
+    .dynapi-filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+        padding: 8px 12px;
+        background: #f9fafb;
+        border: 1px solid #e5e7eb;
+        border-radius: 4px;
+    }
+    .dynapi-filter-bar form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        width: 100%;
+    }
+    .dynapi-filter-bar label {
+        font-size: 12px;
+        color: #4b5563;
+        margin-right: 4px;
+    }
+    .dynapi-filter-bar input[type="text"] {
+        padding: 3px 5px;
+        font-size: 12px;
+        min-width: 140px;
+    }
+    .dynapi-filter-bar .submit-row {
+        margin-left: auto;
+    }
+    .dynapi-filter-bar .submit-row input[type="submit"] {
+        padding: 4px 12px;
+        font-size: 12px;
+    }
+
+    .dynapi-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+    .dynapi-toolbar h1 {
+        margin: 0;
+    }
+
+    .dynapi-table th, .dynapi-table td {
+        white-space: nowrap;
+    }
+    .dynapi-table td .quiet {
+        color: #6b7280;
+        font-size: 11px;
+    }
+    .dynapi-badge {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 9999px;
+        font-size: 10px;
+        font-weight: 600;
+        margin-left: 4px;
+    }
+    .dynapi-badge-yes {
+        background: #dcfce7;
+        color: #166534;
+        border: 1px solid #86efac;
+    }
+    .dynapi-badge-no {
+        background: #fee2e2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+    }
+
+    .dynapi-bulk-panels {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    .dynapi-panel {
+        background: #f9fafb;
+        border: 1px solid #e5e7eb;
+        border-radius: 4px;
+        padding: 10px 12px;
+    }
+    .dynapi-panel h2 {
+        margin: 0 0 8px 0;
+        font-size: 14px;
+    }
+    .dynapi-panel p {
+        margin: 0 0 8px 0;
+        font-size: 12px;
+        color: #4b5563;
+    }
+    .dynapi-panel label {
+        font-size: 12px;
+        color: #374151;
+        display: block;
+        margin-bottom: 2px;
+    }
+    .dynapi-panel input[type="text"],
+    .dynapi-panel input[type="number"],
+    .dynapi-panel select,
+    .dynapi-panel textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 3px 5px;
+        font-size: 12px;
+        margin-bottom: 6px;
+    }
+    .dynapi-panel .button-row {
+        margin-top: 4px;
+        text-align: right;
+    }
+    .dynapi-panel .button-row button {
+        font-size: 12px;
+        padding: 4px 10px;
+    }
+
+    .dynapi-message {
+        margin-bottom: 10px;
+        padding: 6px 10px;
+        border-radius: 4px;
+        font-size: 12px;
+        display: none;
+    }
+    .dynapi-message-success {
+        background: #dcfce7;
+        border: 1px solid #86efac;
+        color: #166534;
+    }
+    .dynapi-message-error {
+        background: #fee2e2;
+        border: 1px solid #fecaca;
+        color: #b91c1c;
+    }
+
+    .dynapi-checkbox-all {
+        text-align: center;
+    }
+</style>
+{% endblock extrastyle %}
+
+{% block content %}
+<div id="content-main">
+
+    <div class="dynapi-toolbar">
+        <h1>{{ title }}</h1>
+        <div class="dynapi-actions">
+            <a href="{% url 'admin:dynapi_overview' %}" class="button">
+                {% trans "Retour à l’overview DynAPI" %}
+            </a>
+        </div>
+    </div>
+
+    <p class="help">
+        {% blocktrans %}
+        Cette interface permet de visualiser et de gérer rapidement les permissions
+        par utilisateur et par table. Sélectionnez des lignes pour appliquer des
+        opérations en masse (bulk update) ou utilisez le panneau d’assignation
+        pour configurer plusieurs tables en une seule requête.
+        {% endblocktrans %}
+    </p>
+
+    <div class="dynapi-filter-bar">
+        <form method="get">
+            <div>
+                <label for="id_q">{% trans "Recherche globale" %} :</label>
+                <input type="text" name="q" id="id_q" value="{{ search|default_if_none:'' }}" />
+            </div>
+            <div>
+                <label for="id_table">{% trans "Table" %} :</label>
+                <input type="text" name="table" id="id_table" value="{{ table_filter|default_if_none:'' }}" />
+            </div>
+            <div>
+                <label for="id_user">{% trans "Utilisateur" %} :</label>
+                <input type="text" name="user" id="id_user" value="{{ user_filter|default_if_none:'' }}" />
+            </div>
+            <div class="submit-row">
+                <input type="submit" value="{% trans 'Filtrer' %}" class="default" />
+                <a href="{% url 'admin:dynapi_permissions' %}" class="button">
+                    {% trans "Réinitialiser" %}
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Messages bulk -->
+    <div id="dynapi-bulk-message" class="dynapi-message"></div>
+
+    <!-- Panneaux Bulk -->
+    <div class="dynapi-bulk-panels">
+        <!-- Bulk update sur les UserRole sélectionnés -->
+        <div class="dynapi-panel">
+            <h2>{% trans "Bulk update des permissions sélectionnées" %}</h2>
+            <p>
+                {% blocktrans %}
+                Sélectionnez des lignes dans le tableau, puis choisissez les droits
+                à mettre à jour. Les champs laissés sur "Ne pas changer" ne seront
+                pas modifiés.
+                {% endblocktrans %}
+            </p>
+
+            <form id="dynapi-bulk-update-form" onsubmit="return false;">
+                {% csrf_token %}
+                <label>{% trans "Créer (can_create)" %}</label>
+                <select name="can_create">
+                    <option value="">{% trans "Ne pas changer" %}</option>
+                    <option value="true">{% trans "Autoriser" %}</option>
+                    <option value="false">{% trans "Interdire" %}</option>
+                </select>
+
+                <label>{% trans "Lire (can_read)" %}</label>
+                <select name="can_read">
+                    <option value="">{% trans "Ne pas changer" %}</option>
+                    <option value="true">{% trans "Autoriser" %}</option>
+                    <option value="false">{% trans "Interdire" %}</option>
+                </select>
+
+                <label>{% trans "Modifier (can_update)" %}</label>
+                <select name="can_update">
+                    <option value="">{% trans "Ne pas changer" %}</option>
+                    <option value="true">{% trans "Autoriser" %}</option>
+                    <option value="false">{% trans "Interdire" %}</option>
+                </select>
+
+                <label>{% trans "Supprimer (can_delete)" %}</label>
+                <select name="can_delete">
+                    <option value="">{% trans "Ne pas changer" %}</option>
+                    <option value="true">{% trans "Autoriser" %}</option>
+                    <option value="false">{% trans "Interdire" %}</option>
+                </select>
+
+                <div class="button-row">
+                    <button type="button" class="button default" onclick="dynapiBulkUpdate()">
+                        {% trans "Appliquer aux lignes sélectionnées" %}
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Bulk assign pour un user / rôle sur plusieurs tables -->
+        <div class="dynapi-panel">
+            <h2>{% trans "Bulk assign pour un utilisateur" %}</h2>
+            <p>
+                {% blocktrans %}
+                Crée ou met à jour des permissions pour un utilisateur sur plusieurs
+                tables à la fois. Entrez les noms de tables séparés par des virgules.
+                {% endblocktrans %}
+            </p>
+
+            <form id="dynapi-bulk-assign-form" onsubmit="return false;">
+                {% csrf_token %}
+
+                <label for="id_bulk_user_id">{% trans "ID utilisateur (user_id)" %}</label>
+                <input type="number" id="id_bulk_user_id" name="user_id" min="1" required />
+
+                <label for="id_bulk_role_id">{% trans "ID rôle (role_id, optionnel)" %}</label>
+                <input type="number" id="id_bulk_role_id" name="role_id" min="1" />
+
+                <label for="id_bulk_table_names">
+                    {% trans "Noms de tables (séparés par des virgules)" %}
+                </label>
+                <textarea id="id_bulk_table_names" name="table_names" rows="3"
+                          placeholder="product, order, customer"></textarea>
+
+                <label>{% trans "Créer (can_create)" %}</label>
+                <select name="can_create">
+                    <option value="false">{% trans "Interdire" %}</option>
+                    <option value="true">{% trans "Autoriser" %}</option>
+                </select>
+
+                <label>{% trans "Lire (can_read)" %}</label>
+                <select name="can_read">
+                    <option value="true">{% trans "Autoriser" %}</option>
+                    <option value="false">{% trans "Interdire" %}</option>
+                </select>
+
+                <label>{% trans "Modifier (can_update)" %}</label>
+                <select name="can_update">
+                    <option value="false">{% trans "Interdire" %}</option>
+                    <option value="true">{% trans "Autoriser" %}</option>
+                </select>
+
+                <label>{% trans "Supprimer (can_delete)" %}</label>
+                <select name="can_delete">
+                    <option value="false">{% trans "Interdire" %}</option>
+                    <option value="true">{% trans "Autoriser" %}</option>
+                </select>
+
+                <div class="button-row">
+                    <button type="button" class="button" onclick="dynapiBulkAssign()">
+                        {% trans "Créer / mettre à jour les permissions" %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tableau UserRole -->
+    <div class="module">
+        <table class="dynapi-table listing">
+            <thead>
+                <tr>
+                    <th class="dynapi-checkbox-all">
+                        <input type="checkbox" id="dynapi-check-all" onclick="dynapiToggleAll(this)" />
+                    </th>
+                    <th>{% trans "Utilisateur" %}</th>
+                    <th>{% trans "Rôle" %}</th>
+                    <th>{% trans "Table" %}</th>
+                    <th>{% trans "Créer" %}</th>
+                    <th>{% trans "Lire" %}</th>
+                    <th>{% trans "Modifier" %}</th>
+                    <th>{% trans "Supprimer" %}</th>
+                    <th>{% trans "API" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if userroles %}
+                    {% for ur in userroles %}
+                        <tr class="{% cycle 'row1' 'row2' %}">
+                            <td class="dynapi-checkbox-all">
+                                <input type="checkbox"
+                                       class="dynapi-row-checkbox"
+                                       value="{{ ur.id }}" />
+                            </td>
+                            <td>
+                                {% if ur.user %}
+                                    <a href="{% url 'admin:dynapi_core_user_change' ur.user.pk %}">
+                                        {{ ur.user.username }}{% if ur.user.email %} <span class="quiet">&lt;{{ ur.user.email }}&gt;</span>{% endif %}
+                                    </a>
+                                {% else %}
+                                    <span class="quiet">{% trans "Utilisateur supprimé" %}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if ur.role %}
+                                    <a href="{% url 'admin:dynapi_core_role_change' ur.role.pk %}">
+                                        {{ ur.role.name }}
+                                    </a>
+                                {% else %}
+                                    <span class="quiet">{% trans "Aucun rôle" %}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <code>{{ ur.table_name }}</code>
+                            </td>
+                            <td>
+                                {% if ur.can_create %}
+                                    <span class="dynapi-badge dynapi-badge-yes">✔</span>
+                                {% else %}
+                                    <span class="dynapi-badge dynapi-badge-no">✘</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if ur.can_read %}
+                                    <span class="dynapi-badge dynapi-badge-yes">✔</span>
+                                {% else %}
+                                    <span class="dynapi-badge dynapi-badge-no">✘</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if ur.can_update %}
+                                    <span class="dynapi-badge dynapi-badge-yes">✔</span>
+                                {% else %}
+                                    <span class="dynapi-badge dynapi-badge-no">✘</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if ur.can_delete %}
+                                    <span class="dynapi-badge dynapi-badge-yes">✔</span>
+                                {% else %}
+                                    <span class="dynapi-badge dynapi-badge-no">✘</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <code>/api/dyn/{{ ur.table_name }}/</code>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="9" class="quiet">
+                            {% trans "Aucune permission trouvée pour les critères de filtrage." %}
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== "") {
+            const cookies = document.cookie.split(";");
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                // Does this cookie string begin with the name we want?
+                if (cookie.substring(0, name.length + 1) === (name + "=")) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    function dynapiShowMessage(message, isSuccess) {
+        const box = document.getElementById("dynapi-bulk-message");
+        if (!box) return;
+        box.style.display = "block";
+        box.textContent = message;
+        box.classList.remove("dynapi-message-success", "dynapi-message-error");
+        box.classList.add(isSuccess ? "dynapi-message-success" : "dynapi-message-error");
+    }
+
+    function dynapiToggleAll(source) {
+        const checkboxes = document.querySelectorAll(".dynapi-row-checkbox");
+        checkboxes.forEach(cb => cb.checked = source.checked);
+    }
+
+    function dynapiGetSelectedIds() {
+        const checkboxes = document.querySelectorAll(".dynapi-row-checkbox:checked");
+        const ids = [];
+        checkboxes.forEach(cb => ids.push(parseInt(cb.value, 10)));
+        return ids;
+    }
+
+    async function dynapiBulkUpdate() {
+        const ids = dynapiGetSelectedIds();
+        if (!ids.length) {
+            dynapiShowMessage("Aucune ligne sélectionnée.", false);
+            return;
+        }
+
+        const form = document.getElementById("dynapi-bulk-update-form");
+        const data = { ids: ids };
+
+        const mapField = (fieldName) => {
+            const value = form.elements[fieldName].value;
+            if (value === "true") return true;
+            if (value === "false") return false;
+            return null;
+        };
+
+        const fields = ["can_create", "can_read", "can_update", "can_delete"];
+        let hasUpdate = false;
+        fields.forEach((f) => {
+            const v = mapField(f);
+            if (v !== null) {
+                data[f] = v;
+                hasUpdate = true;
+            }
+        });
+
+        if (!hasUpdate) {
+            dynapiShowMessage("Aucun champ de permission à mettre à jour.", false);
+            return;
+        }
+
+        const csrftoken = getCookie("csrftoken");
+
+        try {
+            const resp = await fetch("/api/user-roles/bulk-update/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrftoken
+                },
+                body: JSON.stringify(data)
+            });
+            const json = await resp.json();
+            if (resp.ok) {
+                dynapiShowMessage(json.detail || "Bulk update effectué avec succès.", true);
+                setTimeout(() => window.location.reload(), 800);
+            } else {
+                dynapiShowMessage(JSON.stringify(json), false);
+            }
+        } catch (e) {
+            dynapiShowMessage("Erreur réseau : " + e, false);
+        }
+    }
+
+    async function dynapiBulkAssign() {
+        const form = document.getElementById("dynapi-bulk-assign-form");
+        const userId = form.elements["user_id"].value;
+        const roleId = form.elements["role_id"].value;
+        const tableNamesRaw = form.elements["table_names"].value || "";
+        const tableNames = tableNamesRaw
+            .split(",")
+            .map(s => s.trim())
+            .filter(Boolean);
+
+        if (!userId) {
+            dynapiShowMessage("user_id est requis.", false);
+            return;
+        }
+        if (!tableNames.length) {
+            dynapiShowMessage("Au moins un nom de table est requis.", false);
+            return;
+        }
+
+        const data = {
+            user_id: parseInt(userId, 10),
+            table_names: tableNames,
+            can_create: form.elements["can_create"].value === "true",
+            can_read: form.elements["can_read"].value === "true",
+            can_update: form.elements["can_update"].value === "true",
+            can_delete: form.elements["can_delete"].value === "true"
+        };
+
+        if (roleId) {
+            data.role_id = parseInt(roleId, 10);
+        }
+
+        const csrftoken = getCookie("csrftoken");
+
+        try {
+            const resp = await fetch("/api/user-roles/bulk-assign/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrftoken
+                },
+                body: JSON.stringify(data)
+            });
+            const json = await resp.json();
+            if (resp.ok) {
+                dynapiShowMessage("Bulk assign effectué : " +
+                    "créés=" + (json.created || json.userroles_created || 0) +
+                    ", mis à jour=" + (json.updated || json.userroles_updated || 0),
+                    true
+                );
+                setTimeout(() => window.location.reload(), 800);
+            } else {
+                dynapiShowMessage(JSON.stringify(json), false);
+            }
+        } catch (e) {
+            dynapiShowMessage("Erreur réseau : " + e, false);
+        }
+    }
+</script>
+{% endblock content %}

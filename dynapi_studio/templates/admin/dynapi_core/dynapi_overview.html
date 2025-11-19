@@ -1,0 +1,149 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+<style>
+    .dynapi-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 600;
+    }
+    .dynapi-badge-internal {
+        background: #f3f4f6;
+        color: #6b7280;
+        border: 1px solid #d1d5db;
+    }
+    .dynapi-badge-public {
+        background: #dcfce7;
+        color: #166534;
+        border: 1px solid #86efac;
+    }
+    .dynapi-badge-exposed {
+        background: #dbeafe;
+        color: #1d4ed8;
+        border: 1px solid #93c5fd;
+    }
+    .dynapi-badge-hidden {
+        background: #fee2e2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+    }
+    .dynapi-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+    }
+    .dynapi-toolbar h1 {
+        margin: 0;
+    }
+    .dynapi-actions a.button {
+        margin-left: 8px;
+    }
+    .dynapi-table th, .dynapi-table td {
+        white-space: nowrap;
+    }
+    .dynapi-table td.name {
+        font-weight: 600;
+    }
+</style>
+{% endblock extrastyle %}
+
+{% block content %}
+<div id="content-main">
+    <div class="dynapi-toolbar">
+        <h1>{{ title }}</h1>
+        <div class="dynapi-actions">
+            <a href="{% url 'admin:dynapi_permissions' %}" class="button">
+                {% trans "Gérer les permissions" %}
+            </a>
+            <a href="{% url 'admin:dynapi_reload' %}" class="button default">
+                {% trans "Recharger les routes dynamiques" %}
+            </a>
+        </div>
+    </div>
+
+    <p class="help">
+        {% blocktrans %}
+        Cette vue affiche toutes les tables détectées dans le schéma public, leur statut
+        (interne ou métier), ainsi que leur exposition via l'API dynamique.
+        {% endblocktrans %}
+    </p>
+
+    <div class="module">
+        <table class="dynapi-table listing">
+            <thead>
+                <tr>
+                    <th>{% trans "Table" %}</th>
+                    <th>{% trans "Colonnes" %}</th>
+                    <th>{% trans "Type" %}</th>
+                    <th>{% trans "Exposée en API" %}</th>
+                    <th>{% trans "Permissions définies" %}</th>
+                    <th>{% trans "Endpoint API" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if dynapi_tables %}
+                    {% for t in dynapi_tables %}
+                        <tr class="{% cycle 'row1' 'row2' %}">
+                            <td class="name">
+                                {{ t.name }}
+                                {% if t.is_internal %}
+                                    <span class="dynapi-badge dynapi-badge-internal">
+                                        {% trans "Interne" %}
+                                    </span>
+                                {% else %}
+                                    <span class="dynapi-badge dynapi-badge-public">
+                                        {% trans "Métier" %}
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>{{ t.columns_count }}</td>
+                            <td>
+                                {% if t.is_internal %}
+                                    {% trans "Système / interne" %}
+                                {% else %}
+                                    {% trans "Table métier" %}
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if t.is_exposed %}
+                                    <span class="dynapi-badge dynapi-badge-exposed">
+                                        {% trans "Exposée" %}
+                                    </span>
+                                {% else %}
+                                    <span class="dynapi-badge dynapi-badge-hidden">
+                                        {% trans "Non exposée" %}
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if t.permissions_count %}
+                                    {{ t.permissions_count }}
+                                {% else %}
+                                    0
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if t.api_url %}
+                                    <code>{{ t.api_url }}</code>
+                                {% else %}
+                                    <span class="quiet">{% trans "N/A" %}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="quiet">
+                            {% trans "Aucune table détectée ou base non disponible." %}
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock content %}
