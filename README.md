@@ -1257,6 +1257,3 @@ These endpoints handle validation and apply changes in a single request.
 ---
 
 **DynAPI-Studio** provides a powerful, extensible foundation for building data-driven applications on top of PostgreSQL, drastically reducing the amount of repetitive CRUD boilerplate while still respecting security, permissions, and real-time needs.
-
-```#   D y n A P I - S t u d i o  
- 
